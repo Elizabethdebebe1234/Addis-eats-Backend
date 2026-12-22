@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Addis Eats - Live Order Test</title>
+
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 850px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    h1 { color: #183d2b; }
+
+    .panel {
+      background: white;
+      padding: 22px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      font-weight: bold;
+    }
+
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 11px;
+      margin-top: 7px;
+    }
+
+    button {
+      padding: 11px 16px;
+      margin: 14px 8px 0 0;
+      border: none;
+      border-radius: 5px;
+      background: #183d2b;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #999;
+      cursor: not-allowed;
+    }
+
+    #log {
+      background: #171717;
+      color: #d8f5df;
+      padding: 15px;
+      min-height: 180px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      border-radius: 7px;
+    }
+
+    #connection {
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Addis Eats - Live Order Test</h1>
+  <p>Test your NestJS Socket.IO gateway and real-time order updates.</p>
+
+  <div class="panel">
+    <h2>1. Connection</h2>
+
+    <label for="token">JWT Access Token</label>
+    <input
+      id="token"
+      type="password"
+      placeholder="Paste your JWT token here"
+    />
+
+    <button id="connectBtn" onclick="connectSocket()">
+      Connect
+    </button>
+
+    <button id="disconnectBtn" onclick="disconnectSocket()" disabled>
+      Disconnect
+    </button>
+
+    <p>Connection status: <span id="connection">Disconnected</span></p>
+  </div>
+
+  <div class="panel">
+    <h2>2. Watch an Order</h2>
+
+    <label for="orderId">Order ID</label>
+    <input id="orderId" type="number" min="1" value="1" />
+
+    <button id="watchBtn" onclick="watchOrder()" disabled>
+      Watch Order
+    </button>
+  </div>
+
+  <div class="panel">
+    <h2>3. Live Events</h2>
+    <pre id="log">Waiting for connection...</pre>
+    <button onclick="clearLog()">Clear Logs</button>
+  </div>
+
+  <script>
+    let socket = null;
+
+    const connectionStatus = document.getElementById("connection");
+    const logElement = document.getElementById("log");
+    const connectBtn = document.getElementById("connectBtn");
+    const disconnectBtn = document.getElementById("disconnectBtn");
+    const watchBtn = document.getElementById("watchBtn");
+
+    function log(message, data = null) {
+      const time = new Date().toLocaleTimeString();
+
+      logElement.textContent +=
+        `\n[${time}] ${message}` +
+        (data ? `\n${JSON.stringify(data, null, 2)}` : "");
+
+      logElement.scrollTop = logElement.scrollHeight;
+    }
+
+    function connectSocket() {
+      const token = document.getElementById("token").value.trim();
+
+      if (!token) {
+        alert("Please enter your JWT token.");
+        return;
+      }
+
+      if (socket) {
+        socket.disconnect();
+      }
+
+      log("Connecting to the Orders Gateway...");
+
+      socket = io("http://localhost:3000/orders", {
+        auth: { token },
+      });
+
+      socket.on("connect", () => {
+        connectionStatus.textContent = "Connected";
+        connectionStatus.style.color = "green";
+
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = false;
+        watchBtn.disabled = false;
+
+        log("Connected successfully!", {
+          socketId: socket.id,
+        });
+      });
+
+      socket.on("connect_error", (error) => {
+        log("Connection error: " + error.message);
+      });
+
+      socket.on("disconnect", (reason) => {
+        connectionStatus.textContent = "Disconnected";
+        connectionStatus.style.color = "red";
+
+        connectBtn.disabled = false;
+        disconnectBtn.disabled = true;
+        watchBtn.disabled = true;
+
+        log("Disconnected: " + reason);
+      });
+
+      socket.on("order.status", (data) => {
+        log("LIVE ORDER STATUS UPDATE RECEIVED!", data);
+      });
+    }
+
+    function watchOrder() {
+      if (!socket || !socket.connected) {
+        alert("Connect to the server first.");
+        return;
+      }
+
+      const orderId = Number(
+        document.getElementById("orderId").value
+      );
+
+      if (!Number.isInteger(orderId) || orderId <= 0) {
+        alert("Enter a valid order ID.");
+        return;
+      }
+
+      log("Sending watchOrder request...", { orderId });
+
+      socket.emit("watchOrder", { orderId }, (response) => {
+        log("watchOrder response received:", response);
+      });
+    }
+
+    function disconnectSocket() {
+      if (socket) {
+        socket.disconnect();
+        socket = null;
+      }
+    }
+
+    function clearLog() {
+      logElement.textContent = "Logs cleared.";
+    }
+  </script>
+</body>
+</html>

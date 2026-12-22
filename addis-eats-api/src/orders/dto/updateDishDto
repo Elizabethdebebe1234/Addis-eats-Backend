@@ -1,0 +1,17 @@
+
+import { IsOptional, IsInt, IsBoolean, Min, Length } from "class-validator";
+
+export class UpdateDishDto {
+  @IsOptional()
+  @Length(2, 80)
+  name?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  priceSantim?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  available?: boolean;
+}
